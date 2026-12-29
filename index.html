@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="c942954ee0"><head><meta charset="utf-8"><title>Family meal planner</title>
+<html lang="en" data-build="fcb34f54f4"><head><meta charset="utf-8"><title>Family meal planner</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#8a1245"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -441,15 +441,23 @@ Recipes (id|name|minutes|main ingredient|cost per portion|rating|ingredients):
 ${Object.values(R).filter(ok).map(x=>[x.id,x.name,total1(x.id,hasRice(x,anyX())),x.main,costPer(x).toFixed(2),S.app.ratings?.[x.id]||0,x.ing.map(e=>e[0]).join(' ')].join('|')).join('\n')}
 Grocery item ids: ${Object.values(BASE).map(i=>i.id+'='+i.name).join('; ')}
 Request: ${JSON.stringify(t)}`;
- try{const a=await SM.json(P,{cache:false});const n=applyOps(w,Array.isArray(a?.ops)?a.ops.slice(0,60):[]);askM=(String(a?.say||(n?'Done.':'Nothing changed.')).slice(0,400)+(mvN.length?' '+mvN.join(' '):''));if(!n)askM='No changes made. '+askM;askT=''}
+ try{const a=await SM.json(P,{cache:false});const n=applyOps(w,Array.isArray(a?.ops)?a.ops.slice(0,60):[]);const ops=Array.isArray(a?.ops)?a.ops:[],onlyMv=mvN.length&&ops.every(o=>['move','swap','trade'].includes(o?.op)),say=String(a?.say||'').slice(0,400);
+  /* say what really happened: the planner's own words for moves, and never the AI's "done" when nothing was */
+  askM=onlyMv?mvN.join(' '):n?[say||'Done.',...mvN].join(' '):'No changes made. '+(ops.length?(mvN.join(' ')||'That didn’t work. Try other words, or tap a meal to change it.'):say);askT=''}
  catch(e){const c=e?.code;askM=c==='not_granted'?'This box isn’t available. You can still change meals by tapping them.':['rate_limited','busy','timeout'].includes(c)?'The free AI is busy or used up for now. Try again in a few minutes, or tap a meal to change it.':c==='offline'?'No connection. Try again when you have signal.':'That didn’t work, and nothing was changed. Try again, or tap a meal to change it.'}
  busy=false;draw()}
-let mvN=[];function applyOps(w,ops){mvN=[];const W=week(w),p={},q={},rt={},nt={},t=today(),okK=k=>typeof k==='string'&&/^[0-6][bld]$/.test(k)&&add(w,+k[0])>=t&&!W.cooked?.[k];let n=0;const at=(o,...ks)=>{let x=o;for(const k of ks)x=x[k]=x[k]||{};return x};const isM=m=>typeof m==='string'&&Object.hasOwn(C.members,m)&&C.members[m];
+/* the AI may write a day as 2, "2", "2d" or "Tuesday", and a slot as "d" or "dinner" */
+const dayOf=v=>{const x=String(v??'').trim().toLowerCase();if(/^[0-6][bld]?$/.test(x))return+x[0];return x.length>2?DN.findIndex(n=>n.toLowerCase().startsWith(x.slice(0,3))):-1};
+const slotOf=v=>{const x=String(v??'').trim().toLowerCase();if(/^[0-6][bld]$/.test(x))return x[1];return x===''||/^[0-6]$/.test(x)||/^(all|whole|day)/.test(x)?'all':/^(b|breakfasts?)$/.test(x)?'b':/^(l|lunch(es)?)$/.test(x)?'l':/^(d|dinners?|suppers?)$/.test(x)?'d':dayOf(x)>=0?'all':''};
+let mvN=[];function applyOps(w,ops){mvN=[];const mvK=new Set();const W=week(w),p={},q={},rt={},nt={},t=today(),okK=k=>typeof k==='string'&&/^[0-6][bld]$/.test(k)&&add(w,+k[0])>=t&&!W.cooked?.[k];let n=0;const at=(o,...ks)=>{let x=o;for(const k of ks)x=x[k]=x[k]||{};return x};const isM=m=>typeof m==='string'&&Object.hasOwn(C.members,m)&&C.members[m];
  const own=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
  for(const o of ops){if(!o)continue;const k=o.k;
   if(o.op==='set'&&okK(k)&&((own(R,o.id)&&ok(R[o.id]))||o.id==='OUT'||(o.id==='LO'&&k[1]==='l'&&+k[0]>0&&ok(R[p.meals?.[(+k[0]-1)+'d']??meal(W,+k[0]-1,'d')])))){at(p,'meals')[k]=o.id;n++}
   else if(o.op==='remove'&&okK(k)){at(p,'meals')[k]=null;n++}
-  else if(o.op==='move'&&[o.from,o.to].every(x=>Number.isInteger(x)&&x>=0&&x<7)&&['b','l','d','all'].includes(o.slot)){const c=moveCalc(w,mrg(W,p),o.from,o.to,o.slot==='all'?['b','l','d']:[o.slot],o.guests===true);if(c.n){at(p,'meals');Object.assign(p.meals,c.m);if(Object.keys(c.gs).length)Object.assign(at(p,'gs'),c.gs);mvN.push(...c.notes);n++}}
+  else if(['move','swap','trade'].includes(o.op)){const A=dayOf(o.from),B=dayOf(o.to),sl=slotOf(o.slot??o.from);if(A<0||B<0||!sl)continue;const key=[Math.min(A,B),Math.max(A,B),sl].join();if(mvK.has(key))continue;mvK.add(key);
+   const one=sl!=='all',lab=(one?DN[A]+' '+SL[sl].toLowerCase():DN[A]),c=moveCalc(w,mrg(W,p),A,B,one?[sl]:['b','l','d'],o.guests===true);
+   if(c.n){const two=add(w,A)>=t&&c.done.some(x=>c.m[A+x]);at(p,'meals');Object.assign(p.meals,c.m);if(Object.keys(c.gs).length)Object.assign(at(p,'gs'),c.gs);mvN.push(two?(one?DN[A]+' and '+DN[B]+' '+SL[sl].toLowerCase()+(sl==='l'?'es':'s'):DN[A]+' and '+DN[B])+' traded places.':lab+' moved to '+DN[B]+'.',...c.notes);n++}
+   else mvN.push(lab+' couldn’t move to '+DN[B]+'. '+(c.notes[0]||(add(w,B)<t?'That day has passed.':'Either nothing is planned to move, or both have the same meal.')))}
   else if(o.op==='rate'&&own(R,o.id)&&[1,0,-1].includes(o.v)){rt[o.id]=o.v;n++}
   else if(o.op==='who'&&okK(k)&&isM(o.m)){at(p,'eat',k)[o.m]=!!o.on;n++}
   else if(o.op==='home'&&Number.isInteger(o.day)&&o.day>=0&&o.day<7&&add(w,o.day)>=t&&isM(o.m)){at(p,'days',o.day,'on')[o.m]=!!o.on;n++}
