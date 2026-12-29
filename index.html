@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="28b53250b6"><head><meta charset="utf-8"><title>Family meal planner</title>
+<html lang="en" data-build="90b9f0a520"><head><meta charset="utf-8"><title>Family meal planner</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#8a1245"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -454,7 +454,11 @@ ${Object.values(R).filter(ok).map(x=>[x.id,x.name,total1(x.id,hasRice(x,anyX()))
 Grocery item ids: ${Object.values(BASE).map(i=>i.id+'='+i.name).join('; ')}
 Request: ${JSON.stringify(t)}`;
  try{const a=await SM.json(P,{cache:false});/* a move sometimes comes back without its "op", or wrapped as {"move":{...}} */
-  const ops=(Array.isArray(a?.ops)?a.ops:a?.ops?[a.ops]:[]).filter(o=>o&&typeof o==='object').slice(0,60).map(o=>{const v=o.move||o.swap;if(!o.op&&v&&typeof v==='object')o=v;return o.from!=null&&o.to!=null&&(!o.op||o.guests)?{...o,op:o.op||'move',guests:o.guests===true&&/guest|compan|visitor/i.test(t)}:o}),n=applyOps(w,ops);const onlyMv=mvN.length&&ops.every(o=>['move','swap','trade'].includes(o?.op)),say=String(a?.say||'').slice(0,400);
+  const ops=(Array.isArray(a?.ops)?a.ops:a?.ops?[a.ops]:[]).filter(o=>o&&typeof o==='object').slice(0,60).map(o=>{const v=o.move||o.swap;if(!o.op&&v&&typeof v==='object')o=v;return o.from!=null&&o.to!=null&&(!o.op||o.guests)?{...o,op:o.op||'move',guests:o.guests===true&&/guest|compan|visitor/i.test(t)}:o}),/* a one-time slow cooker dinner must not change the usual days, and changing the usual days must not change a dinner already planned */
+   isC=o=>o.op==='crock',hadC=ops.some(isC),std=/every|each|always|from now on|default|usual|normal|regular|weekly|(crock.?pot|slow.?cooker) days?\b|days\b/i.test(t),once=/this week|tonight|today/i.test(t),cD=new Set(ops.filter(isC).map(o=>dayOf(o.day))),
+   use=!hadC?ops:ops.filter(o=>isC(o)?std:!(std&&!once&&o.op==='set'&&/d$/.test(o.k)&&cD.has(+o.k[0])&&meal(W,+o.k[0],'d'))),old={...(W.meals||{})},n=applyOps(w,use);
+  if(n&&hadC){const m=week(w).meals||{},x=use.filter(o=>o.op==='set'&&m[o.k]===o.id&&old[o.k]!==o.id).map(o=>DN[+o.k[0]]+' '+SL[o.k[1]].toLowerCase()+' is now '+(R[o.id]?.name||SP[o.id].name).replace(/^S/,'s')+'.');C=settings();if(use.some(isC))x.push(crockTxt()?'Slow cooker days are now '+crockTxt()+'. The rest of this week’s plan stays the same.':'No days are set for the slow cooker now.');if(use.every(o=>isC(o)||o.op==='set'))a.say=x.join(' ')}
+  const onlyMv=mvN.length&&ops.every(o=>['move','swap','trade'].includes(o?.op)),say=String(a?.say||'').slice(0,400);
   /* say what really happened: the planner's own words for moves, and never the AI's "done" when nothing was */
   askM=onlyMv?mvN.join(' '):n?[say||'Done.',...mvN].join(' '):'No changes made. '+(ops.length?(mvN.join(' ')||'That didn’t work. Try other words, or tap a meal to change it.'):say);askT=''}
  catch(e){const c=e?.code;askM=c==='not_granted'?'This box isn’t available. You can still change meals by tapping them.':['rate_limited','busy','timeout'].includes(c)?'The free AI is busy or used up for now. Try again in a few minutes, or tap a meal to change it.':c==='offline'?'No connection. Try again when you have signal.':'That didn’t work, and nothing was changed. Try again, or tap a meal to change it.'}
