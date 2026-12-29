@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-build="fcb34f54f4"><head><meta charset="utf-8"><title>Family meal planner</title>
+<html lang="en" data-build="0d7d2f78b4"><head><meta charset="utf-8"><title>Family meal planner</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#8a1245"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
@@ -441,7 +441,8 @@ Recipes (id|name|minutes|main ingredient|cost per portion|rating|ingredients):
 ${Object.values(R).filter(ok).map(x=>[x.id,x.name,total1(x.id,hasRice(x,anyX())),x.main,costPer(x).toFixed(2),S.app.ratings?.[x.id]||0,x.ing.map(e=>e[0]).join(' ')].join('|')).join('\n')}
 Grocery item ids: ${Object.values(BASE).map(i=>i.id+'='+i.name).join('; ')}
 Request: ${JSON.stringify(t)}`;
- try{const a=await SM.json(P,{cache:false});const n=applyOps(w,Array.isArray(a?.ops)?a.ops.slice(0,60):[]);const ops=Array.isArray(a?.ops)?a.ops:[],onlyMv=mvN.length&&ops.every(o=>['move','swap','trade'].includes(o?.op)),say=String(a?.say||'').slice(0,400);
+ try{const a=await SM.json(P,{cache:false});/* a move sometimes comes back without its "op", or wrapped as {"move":{...}} */
+  const ops=(Array.isArray(a?.ops)?a.ops:a?.ops?[a.ops]:[]).filter(o=>o&&typeof o==='object').slice(0,60).map(o=>{const v=o.move||o.swap;if(!o.op&&v&&typeof v==='object')o=v;return!o.op&&o.from!=null&&o.to!=null?{...o,op:'move'}:o}),n=applyOps(w,ops);const onlyMv=mvN.length&&ops.every(o=>['move','swap','trade'].includes(o?.op)),say=String(a?.say||'').slice(0,400);
   /* say what really happened: the planner's own words for moves, and never the AI's "done" when nothing was */
   askM=onlyMv?mvN.join(' '):n?[say||'Done.',...mvN].join(' '):'No changes made. '+(ops.length?(mvN.join(' ')||'That didn’t work. Try other words, or tap a meal to change it.'):say);askT=''}
  catch(e){const c=e?.code;askM=c==='not_granted'?'This box isn’t available. You can still change meals by tapping them.':['rate_limited','busy','timeout'].includes(c)?'The free AI is busy or used up for now. Try again in a few minutes, or tap a meal to change it.':c==='offline'?'No connection. Try again when you have signal.':'That didn’t work, and nothing was changed. Try again, or tap a meal to change it.'}
